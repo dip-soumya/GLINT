@@ -1,0 +1,24 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: Core tests (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { global-json-file: global.json }
+      - run: dotnet test --project tests/GLINT.Tests/GLINT.Tests.csproj -c Release
+
+  windows:
+    name: Full build incl. WinUI app (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { global-json-file: global.json }
+      - run: dotnet build src/GLINT.App/GLINT.App.csproj -c Release -p:Platform=x64
+      - run: dotnet test --project tests/GLINT.Tests/GLINT.Tests.csproj -c Release

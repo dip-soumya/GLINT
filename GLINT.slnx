@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GLINT.App/GLINT.App.csproj">
+      <Platform Project="x64" />
+    </Project>
+    <Project Path="src/GLINT.Core/GLINT.Core.csproj" />
+    <Project Path="src/GLINT.Infrastructure/GLINT.Infrastructure.csproj" />
+    <Project Path="src/GLINT.Presentation/GLINT.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GLINT.Tests/GLINT.Tests.csproj" />
+  </Folder>
+</Solution>
