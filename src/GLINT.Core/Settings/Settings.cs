@@ -8,6 +8,9 @@ public sealed record GlintSettings
     public double Temperature { get; init; } = 0.8;
     public bool ShowOrb { get; init; } = true;
     public string? UserName { get; init; }
+    /// <summary>Last orb position in physical screen pixels; null = default corner.</summary>
+    public int? OrbX { get; init; }
+    public int? OrbY { get; init; }
 
     /// <summary>Clamps/repairs values loaded from disk so a hand-edited file can't break the app.</summary>
     public GlintSettings Normalize() => this with

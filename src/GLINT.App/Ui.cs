@@ -12,6 +12,7 @@ public static class Ui
     public static bool HasText(string? value) => !string.IsNullOrEmpty(value);
     public static bool IsWaitingForFirstToken(bool streaming, string text) => streaming && text.Length == 0;
     public static Visibility VisibleWhenWaiting(bool streaming, string text) => Visible(IsWaitingForFirstToken(streaming, text));
+    public static Visibility ShowReplyFooter(bool isUser, bool streaming) => Visible(!isUser && !streaming);
     public static HorizontalAlignment Align(bool isUser) => isUser ? HorizontalAlignment.Right : HorizontalAlignment.Left;
     public static Brush BubbleBrush(bool isUser) =>
         (Brush)Application.Current.Resources[isUser ? "GlintUserBubbleBrush" : "GlintAssistantBubbleBrush"];

@@ -88,6 +88,23 @@ public sealed partial class MainWindow : Window
             await ViewModel.DeleteCommand.ExecuteAsync(c);
     }
 
+    private async void RenameConversation_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not ConversationSummary c) return;
+        var input = new TextBox { Text = c.Title, MaxLength = ShellViewModel.MaxTitleLength, SelectionStart = 0, SelectionLength = c.Title.Length };
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = "Rename conversation",
+            Content = input,
+            PrimaryButtonText = "Rename",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary
+        };
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            await ViewModel.RenameAsync(c, input.Text);
+    }
+
     private void OnClosing(AppWindow sender, AppWindowClosingEventArgs e)
     {
         if (App.Current.IsExiting) return;

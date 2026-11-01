@@ -3,6 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:app="using:GLINT.App"
+    xmlns:components="using:GLINT.App.Components"
     xmlns:vm="using:GLINT.Presentation.ViewModels">
 
     <Grid>
@@ -53,10 +54,19 @@
                                 <ProgressRing Width="16" Height="16" HorizontalAlignment="Left"
                                               IsActive="{x:Bind app:Ui.IsWaitingForFirstToken(IsStreaming, Text), Mode=OneWay}"
                                               Visibility="{x:Bind app:Ui.VisibleWhenWaiting(IsStreaming, Text), Mode=OneWay}" />
+                                <!-- User text is shown verbatim; assistant replies render as Markdown. -->
                                 <TextBlock Text="{x:Bind Text, Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
-                                           FontSize="14" LineHeight="22" />
-                                <TextBlock Text="Stopped before finishing" Style="{StaticResource GlintCaptionStyle}"
-                                           Visibility="{x:Bind app:Ui.Visible(IsInterrupted), Mode=OneWay}" />
+                                           FontSize="14" LineHeight="22" Visibility="{x:Bind app:Ui.Visible(IsUser)}" />
+                                <components:MarkdownView Text="{x:Bind Text, Mode=OneWay}" Visibility="{x:Bind app:Ui.Collapsed(IsUser)}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="-8,0,0,-6"
+                                            Visibility="{x:Bind app:Ui.ShowReplyFooter(IsUser, IsStreaming), Mode=OneWay}">
+                                    <Button Tag="{x:Bind}" Click="CopyMessage_Click" Padding="8,4" Background="Transparent"
+                                            BorderThickness="0" ToolTipService.ToolTip="Copy reply" AutomationProperties.Name="Copy reply">
+                                        <FontIcon Glyph="&#xE8C8;" FontSize="12" />
+                                    </Button>
+                                    <TextBlock Text="Stopped before finishing" Style="{StaticResource GlintCaptionStyle}" VerticalAlignment="Center"
+                                               Visibility="{x:Bind app:Ui.Visible(IsInterrupted), Mode=OneWay}" />
+                                </StackPanel>
                             </StackPanel>
                         </Border>
                     </DataTemplate>

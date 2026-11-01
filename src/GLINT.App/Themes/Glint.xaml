@@ -17,6 +17,7 @@
     <SolidColorBrush x:Key="GlintAssistantBubbleBrush" Color="#B3161A21" />
     <SolidColorBrush x:Key="GlintComposerBrush" Color="#CC161A21" />
     <SolidColorBrush x:Key="GlintMutedTextBrush" Color="#99FFFFFF" />
+    <SolidColorBrush x:Key="GlintCodeBackgroundBrush" Color="#FF0A0D12" />
 
     <!-- Override WinUI's accent so focus rings, toggles and primary buttons share the GLINT blue. -->
     <Color x:Key="SystemAccentColor">#FF3D8BFF</Color>

@@ -1,5 +1,7 @@
 using GLINT.App.Components;
 using GLINT.Core.Assistant;
+using GLINT.Core.Settings;
+using Microsoft.Extensions.Logging;
 using Microsoft.UI;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
@@ -18,6 +20,8 @@ namespace GLINT.App.Shell;
 /// </summary>
 public sealed partial class OrbWindow : Window
 {
+    private readonly ISettingsStore _settings;
+    private readonly ILogger<OrbWindow> _logger;
     private const int SizeDip = 68;
     private const int EdgeMarginDip = 24;
     private const int DragThresholdPx = 4;
@@ -29,8 +33,9 @@ public sealed partial class OrbWindow : Window
     private NativeMethods.POINT _pressCursor;
     private PointInt32 _pressWindow;
 
-    public OrbWindow(IAssistantActivity activity)
+    public OrbWindow(IAssistantActivity activity, ISettingsStore settings, ILogger<OrbWindow> logger)
     {
+        (_settings, _logger) = (settings, logger);
         _hwnd = Win32Interop.GetWindowFromWindowId(AppWindow.Id);
         Title = "GLINT Orb";
 
@@ -91,13 +96,35 @@ public sealed partial class OrbWindow : Window
         AppWindow.IsShownInSwitchers = false;
 
         var size = (int)Math.Round(SizeDip * NativeMethods.ScaleFor(_hwnd));
-        var work = DisplayArea.Primary.WorkArea;
-        var margin = (int)Math.Round(EdgeMarginDip * NativeMethods.ScaleFor(_hwnd));
-        AppWindow.MoveAndResize(new RectInt32(work.X + work.Width - size - margin, work.Y + work.Height - size - margin, size, size));
+        AppWindow.MoveAndResize(InitialBounds(size));
 
         // Clip the HWND to a circle. Ownership of the region passes to the system on success.
         var region = NativeMethods.CreateEllipticRgn(0, 0, size + 1, size + 1);
         if (region != 0 && NativeMethods.SetWindowRgn(_hwnd, region, true) == 0) NativeMethods.DeleteObject(region);
+    }
+
+    /// <summary>Restores the saved spot if it is still on a connected monitor; otherwise bottom-right of the primary one.</summary>
+    private RectInt32 InitialBounds(int size)
+    {
+        var s = _settings.Current;
+        if (s.OrbX is int x && s.OrbY is int y &&
+            DisplayArea.GetFromPoint(new PointInt32(x + size / 2, y + size / 2), DisplayAreaFallback.None) is not null)
+            return new RectInt32(x, y, size, size);
+
+        var work = DisplayArea.Primary.WorkArea;
+        var margin = (int)Math.Round(EdgeMarginDip * NativeMethods.ScaleFor(_hwnd));
+        return new RectInt32(work.X + work.Width - size - margin, work.Y + work.Height - size - margin, size, size);
+    }
+
+    private async Task SavePositionAsync()
+    {
+        var p = AppWindow.Position;
+        try { await _settings.SaveAsync(_settings.Current with { OrbX = p.X, OrbY = p.Y }); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Non-critical: the orb just starts in the default corner next time.
+            _logger.LogWarning(ex, "Could not persist orb position");
+        }
     }
 
     private MenuFlyout BuildMenu()
@@ -143,5 +170,6 @@ public sealed partial class OrbWindow : Window
         _pressed = _dragging = false;
         ((UIElement)sender).ReleasePointerCapture(e.Pointer);
         if (wasClick) App.Current.ToggleMainWindow();
+        else _ = SavePositionAsync();
     }
 }

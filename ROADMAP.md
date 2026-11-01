@@ -12,12 +12,15 @@ Phases are ordering, not walls: each capability plugs into the same Core contrac
 - [x] WinUI 3 shell: Mica main window, sidebar history, chat view, settings view
 - [x] Floating orb with 8 animated states, drag/click/context menu
 - [x] Single-instance app, crash log
-- [x] 50 automated tests; CI for Linux tests + Windows app build
+- [x] 62 automated tests; CI for Linux tests + Windows app build
 - [ ] **Verify on Windows**: first build/run, visual polish pass
-- [ ] Markdown rendering for replies (code blocks, lists, emphasis)
-- [ ] Conversation rename; AI-generated titles
-- [ ] Orb: smooth anti-aliased edges (layered window), DPI change handling, remembered position
-- [ ] Copy / regenerate message actions
+- [x] Native Markdown rendering for replies (headings, lists, quotes, code blocks with copy, tables, links)
+- [x] Copy reply action
+- [x] Conversation rename
+- [x] Orb remembers its position (validated against connected monitors)
+- [ ] AI-generated conversation titles
+- [ ] Regenerate reply
+- [ ] Orb: smooth anti-aliased edges (layered window), DPI change handling
 
 ## Phase 2 — Screen Intelligence
 - [ ] `GLINT.Infrastructure.Windows` project

@@ -57,5 +57,10 @@ public sealed partial class ChatView : UserControl
         if (_stickToBottom) Scroller.ChangeView(null, Scroller.ScrollableHeight, null, disableAnimation: true);
     }
 
+    private void CopyMessage_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is MessageViewModel m) ClipboardHelper.CopyText(m.Text);
+    }
+
     private void Error_Closed(InfoBar sender, InfoBarClosedEventArgs args) => ViewModel.ErrorMessage = null;
 }

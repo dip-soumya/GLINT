@@ -89,6 +89,21 @@ public sealed class ViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Rename_normalises_title_updates_list_and_store()
+    {
+        _shell.Chat.Draft = "original";
+        await _shell.Chat.SendCommand.ExecuteAsync(null);
+        var c = _shell.Conversations.Single();
+
+        Assert.False(await _shell.RenameAsync(c, "   "));
+        Assert.True(await _shell.RenameAsync(c, "  My   study\nplan "));
+
+        Assert.Equal("My study plan", _shell.Conversations.Single().Title);
+        Assert.Equal("My study plan", _shell.SelectedConversation!.Title);
+        Assert.Equal("My study plan", (await _store.ListAsync(10, Ct)).Single().Title);
+    }
+
+    [Fact]
     public async Task Settings_save_key_write_only_and_test_connection_lists_models()
     {
         var secrets = new MemorySecretStore();

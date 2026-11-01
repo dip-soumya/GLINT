@@ -107,6 +107,7 @@ messages(id INTEGER PK, conversation_id TEXT FK→conversations ON DELETE CASCAD
 * **Main window:** Mica backdrop, custom title bar, sidebar (new chat · history · settings), chat and settings views. Closing it hides GLINT into the orb; it quits only when the orb is hidden.
 * **Orb:** a 68-DIP, always-on-top, borderless window clipped to a circle (`SetWindowRgn`), hidden from Alt-Tab. Visual states map 1:1 to `AssistantState` (Idle, Listening, Thinking, Responding, Executing, AwaitingApproval, Completed, Error). Click toggles the main window, drag moves, right-click opens a menu.
 * **Single instance:** `AppInstance.FindOrRegisterForKey`; a second launch redirects activation and brings the running window forward.
+* **Markdown:** `Presentation/Markdown/MarkdownParser` (pure, tested) turns replies into blocks; `App/Components/MarkdownView` renders them with native `RichTextBlock`s. Each block keeps its raw `Source`, so while streaming only blocks whose source changed are rebuilt, and renders are coalesced to ≤ 25 fps. Only absolute `http(s)` links become clickable.
 * **Chat UX:** live streaming, Enter to send / Shift+Enter newline / Esc to stop, auto-follow unless the user scrolled up, partial replies kept and marked "Stopped", friendly error banner.
 
 ## 6. Testing strategy

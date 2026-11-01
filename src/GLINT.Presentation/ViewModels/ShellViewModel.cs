@@ -62,6 +62,26 @@ public sealed partial class ShellViewModel : ObservableObject
         if (Chat.ConversationId == conversation.Id) NewChat();
     }
 
+    public const int MaxTitleLength = 80;
+
+    /// <summary>Renames a conversation. Returns false (no change) for blank titles.</summary>
+    public async Task<bool> RenameAsync(ConversationSummary conversation, string? title)
+    {
+        ArgumentNullException.ThrowIfNull(conversation);
+        var clean = string.Join(' ', (title ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (clean.Length == 0) return false;
+        if (clean.Length > MaxTitleLength) clean = clean[..MaxTitleLength];
+        if (clean == conversation.Title) return true;
+
+        await _store.RenameAsync(conversation.Id, clean);
+        var renamed = conversation with { Title = clean };
+        var index = Conversations.IndexOf(conversation);
+        var wasSelected = SelectedConversation?.Id == conversation.Id;
+        if (index >= 0) Conversations[index] = renamed;
+        if (wasSelected) Select(renamed);
+        return true;
+    }
+
     private void Select(ConversationSummary? c)
     {
         _suppressSelectionLoad = true;
