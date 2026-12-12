@@ -190,6 +190,48 @@ public sealed class VoiceAssistantTests : IDisposable
     }
 
     [Fact]
+    public async Task While_the_hearing_model_downloads_GLINT_says_how_far_along_instead_of_waiting_then_says_when_ready()
+    {
+        _stt.Progress = 0.427;
+        _sut.BeginListening();
+        await _sut.EndListeningAsync();
+
+        Assert.Equal(["Still setting up my hearing: 42% done. I'll tell you when I'm ready."], _tts.Spoken);
+        Assert.Equal(0, _stt.Transcribed);
+        Assert.Null(_model.LastRequest);
+        Assert.Equal(AssistantState.Completed, _activity.State);
+
+        _stt.Progress = null;
+        _stt.Setup.SetResult();
+        await SpokenAsync(2);
+        Assert.Equal("All set, I can hear you now. Hold the key and talk to me.", _tts.Spoken[1]);
+    }
+
+    [Fact]
+    public async Task A_failed_hearing_download_is_said_out_loud()
+    {
+        _stt.Progress = 0.1;
+        _sut.BeginListening();
+        await _sut.EndListeningAsync();
+        _stt.Setup.SetException(new VoiceUnavailableException("I couldn't finish downloading my hearing."));
+        await SpokenAsync(2);
+        Assert.Equal("I couldn't finish downloading my hearing.", _tts.Spoken[1]);
+    }
+
+    [Theory]
+    [InlineData(0, "for the first time")]
+    [InlineData(0.004, "for the first time")]
+    [InlineData(0.999, "99% done")]
+    public void Setup_line_says_first_time_or_how_far_along(double progress, string expected) =>
+        Assert.Contains(expected, VoiceAssistant.SetupLine(progress), StringComparison.Ordinal);
+
+    private async Task SpokenAsync(int count)
+    {
+        for (var i = 0; i < 250 && _tts.Spoken.Count < count; i++) await Task.Delay(20, Ct);
+        Assert.Equal(count, _tts.Spoken.Count);
+    }
+
+    [Fact]
     public async Task Follow_up_questions_continue_the_same_conversation()
     {
         var ids = new List<Guid>();
@@ -356,9 +398,18 @@ public sealed class VoiceAssistantTests : IDisposable
     private sealed class FakeSpeechToText : ISpeechToText
     {
         public string Text { get; set; } = "why did my build fail";
-        public bool IsReady => true;
-        public Task WarmUpAsync(CancellationToken ct = default) => Task.CompletedTask;
-        public Task<string> TranscribeAsync(AudioClip clip, CancellationToken ct = default) => Task.FromResult(Text);
+        /// <summary>Set to pretend the model is still downloading; finish with <see cref="Setup"/>.</summary>
+        public double? Progress { get; set; }
+        public TaskCompletionSource Setup { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int Transcribed { get; private set; }
+        public bool IsReady => Progress is null;
+        public double? SetupProgress => Progress;
+        public Task WarmUpAsync(CancellationToken ct = default) => Progress is null ? Task.CompletedTask : Setup.Task.WaitAsync(ct);
+        public Task<string> TranscribeAsync(AudioClip clip, CancellationToken ct = default)
+        {
+            Transcribed++;
+            return Task.FromResult(Text);
+        }
     }
 
     private sealed class FakeSpeech : ITextToSpeech

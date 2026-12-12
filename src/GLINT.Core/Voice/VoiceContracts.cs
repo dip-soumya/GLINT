@@ -33,6 +33,8 @@ public interface ISpeechToText
     /// <summary>Downloads/loads the model ahead of first use.</summary>
     Task WarmUpAsync(CancellationToken ct = default);
     bool IsReady { get; }
+    /// <summary>While the model still has to be downloaded: how much is done, 0–1. Null once it's on disk.</summary>
+    double? SetupProgress => null;
     Task<string> TranscribeAsync(AudioClip clip, CancellationToken ct = default);
 }
 

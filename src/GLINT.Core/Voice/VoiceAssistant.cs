@@ -47,6 +47,7 @@ public sealed partial class VoiceAssistant(
     private Guid? _conversationId;
     private DateTimeOffset _lastExchange;
     private bool _acting;
+    private Task? _setup;
 
     public bool IsListening { get; private set; }
 
@@ -157,7 +158,14 @@ public sealed partial class VoiceAssistant(
             var text = "";
             if (spoke)
             {
-                if (!speechToText.IsReady) await SayAsync("One sec, I'm setting up my hearing for the first time.", ct);
+                // Still downloading the hearing model: say how far along, once, instead of freezing until it's done.
+                if (speechToText.SetupProgress is { } progress)
+                {
+                    WatchSetup();
+                    await SayAsync(SetupLine(progress), ct);
+                    activity.Transition(AssistantState.Completed);
+                    return;
+                }
                 text = (await speechToText.TranscribeAsync(clip, ct)).Trim();
             }
             // A held key with no words (the mic works, so it's deliberate) and the screen in view: "what's this?"
@@ -171,6 +179,34 @@ public sealed partial class VoiceAssistant(
         catch (VoiceUnavailableException ex) { await SayProblemAsync(ex.Message, ct); }
         catch (AiProviderException ex) { await SayProblemAsync(ex.UserMessage, ct); }
         catch (ConversationBusyException) { await SayProblemAsync("I'm still answering in the chat window. Give me a second.", ct); }
+    }
+
+    internal static string SetupLine(double progress)
+    {
+        var percent = (int)Math.Floor(progress * 100);
+        return percent < 1
+            ? "One sec, I'm setting up my hearing for the first time. It's a one-time download; I'll tell you when I'm ready."
+            : $"Still setting up my hearing: {percent}% done. I'll tell you when I'm ready.";
+    }
+
+    /// <summary>Follows the model download in the background and says when GLINT can hear (or why it can't).</summary>
+    private void WatchSetup()
+    {
+        if (_setup is { IsCompleted: false }) return;
+        _setup = WatchSetupAsync();
+    }
+
+    private async Task WatchSetupAsync()
+    {
+        string line;
+        try
+        {
+            await speechToText.WarmUpAsync();
+            line = "All set, I can hear you now. Hold the key and talk to me.";
+        }
+        catch (VoiceUnavailableException ex) { line = ex.Message; }
+        catch (OperationCanceledException) { return; } // GLINT is closing
+        await TryAnnounceAsync(line);
     }
 
     private async Task ReplyAsync(string text, ScreenShot? shot, CancellationToken ct)
