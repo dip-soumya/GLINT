@@ -1,5 +1,7 @@
+using System.Collections.ObjectModel;
 using GLINT.App.Views;
 using GLINT.Core.Conversations;
+using GLINT.Core.Settings;
 using GLINT.Presentation.ViewModels;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -13,31 +15,89 @@ public sealed partial class MainWindow : Window
 {
     private readonly ChatView _chat;
     private readonly SettingsView _settings;
+    private readonly MemoryView _memory;
 
-    public MainWindow(ShellViewModel viewModel, SettingsViewModel settings)
+    private readonly ObservableCollection<ConversationSummary> _shown = [];
+    private readonly ISettingsStore _store;
+
+    public MainWindow(ShellViewModel viewModel, SettingsViewModel settings, MemoryViewModel memory, ISettingsStore store)
     {
         ViewModel = viewModel;
+        _store = store;
         InitializeComponent();
 
         _chat = new ChatView(viewModel.Chat);
         _settings = new SettingsView(settings);
+        _memory = new MemoryView(memory);
         ChatHost.Content = _chat;
         SettingsHost.Content = _settings;
+        MemoryHost.Content = _memory;
+        ConversationList.ItemsSource = _shown;
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleBarRegion);
         SystemBackdrop = new MicaBackdrop { Kind = Microsoft.UI.Composition.SystemBackdrops.MicaKind.BaseAlt };
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "glint.ico"));
+        AppWindow.TitleBar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
+        AppWindow.TitleBar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
         SizeAndCenter();
 
-        ViewModel.Conversations.CollectionChanged += (_, _) => UpdateEmptyHistory();
+        ViewModel.Conversations.CollectionChanged += (_, _) => Refilter();
         Activated += (_, e) => IsForeground = e.WindowActivationState != WindowActivationState.Deactivated;
         AppWindow.Closing += OnClosing;
+        AuroraCanvas.SizeChanged += (_, e) =>
+        {
+            // One glow up and to the right, one down and to the left; they drift from there.
+            Canvas.SetLeft(BlueGlow, e.NewSize.Width - BlueGlow.Width * 0.7);
+            Canvas.SetTop(BlueGlow, -BlueGlow.Height * 0.35);
+            Canvas.SetLeft(VioletGlow, -VioletGlow.Width * 0.35);
+            Canvas.SetTop(VioletGlow, e.NewSize.Height - VioletGlow.Height * 0.55);
+        };
+        store.Changed += (_, s) => DispatcherQueue.TryEnqueue(() => ShowIdentity(s));
+        ShowIdentity(store.Current);
+        HighlightNav(null);
         RootGrid.Loaded += async (_, _) =>
         {
+            AuroraDrift.Begin();
             await ViewModel.RefreshAsync();
-            UpdateEmptyHistory();
+            Refilter();
         };
+    }
+
+    /// <summary>The profile card, the greeting and the status chips follow the settings.</summary>
+    private void ShowIdentity(GlintSettings s)
+    {
+        var name = s.UserName ?? "You";
+        ProfileName.Text = name;
+        AvatarInitial.Text = name[..1].ToUpperInvariant();
+        ProfileStatus.Text = $"Hold {s.TalkHotkey} to talk";
+        ModelChip.Text = s.Model.Replace("gemini-", "Gemini ", StringComparison.OrdinalIgnoreCase).Replace("-latest", "", StringComparison.OrdinalIgnoreCase);
+        VoiceChip.Text = s.GlintVoice ? $"Voice · {GlintSettings.Voices.FirstOrDefault(v => v.Name == s.VoiceName).Label?.Split(':')[0] ?? "Heart"}" : "Windows voice";
+        _chat.SetIdentity(s.UserName, s.TalkHotkey);
+    }
+
+    /// <summary>The sidebar list, narrowed by the search box.</summary>
+    private void Refilter()
+    {
+        var query = SearchBox.Text.Trim();
+        var match = ViewModel.Conversations.Where(c => query.Length == 0 || c.Title.Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (!match.SequenceEqual(_shown))
+        {
+            _shown.Clear();
+            foreach (var c in match) _shown.Add(c);
+        }
+        if (ViewModel.SelectedConversation is { } selected && _shown.Contains(selected)) ConversationList.SelectedItem = selected;
+        EmptyHistory.Visibility = _shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyHistoryText.Text = ViewModel.Conversations.Count == 0 ? "Your conversations will appear here." : "No chats match that.";
+    }
+
+    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => Refilter();
+
+    /// <summary>Marks the page you're on in the sidebar footer.</summary>
+    private void HighlightNav(Button? active)
+    {
+        foreach (var nav in (Button[])[MemoryNav, SettingsNav])
+            nav.Background = nav == active ? (Brush)Application.Current.Resources["GlintAccentTintBrush"] : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
     }
 
     public ShellViewModel ViewModel { get; }
@@ -51,21 +111,33 @@ public sealed partial class MainWindow : Window
 
     public void OpenSettings()
     {
-        ChatHost.Visibility = Visibility.Collapsed;
-        SettingsHost.Visibility = Visibility.Visible;
-        ConversationList.SelectedItem = null;
+        Show(SettingsHost);
+        HighlightNav(SettingsNav);
         _ = _settings.OnShownAsync();
+    }
+
+    public void OpenMemory()
+    {
+        Show(MemoryHost);
+        HighlightNav(MemoryNav);
+        _ = _memory.OnShownAsync();
     }
 
     private void ShowChat()
     {
-        SettingsHost.Visibility = Visibility.Collapsed;
-        ChatHost.Visibility = Visibility.Visible;
+        Show(ChatHost);
+        HighlightNav(null);
         _chat.FocusComposer();
     }
 
-    private void UpdateEmptyHistory() =>
-        EmptyHistoryText.Visibility = ViewModel.Conversations.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    private void Show(ContentControl pane)
+    {
+        foreach (var p in (ContentControl[])[ChatHost, SettingsHost, MemoryHost])
+            p.Visibility = p == pane ? Visibility.Visible : Visibility.Collapsed;
+        if (pane != ChatHost) ConversationList.SelectedItem = null;
+    }
+
+    private void Memory_Click(object sender, RoutedEventArgs e) => OpenMemory();
 
     private void NewChat_Click(object sender, RoutedEventArgs e)
     {
@@ -109,8 +181,12 @@ public sealed partial class MainWindow : Window
     {
         if (App.Current.IsExiting) return;
         e.Cancel = true;
-        // With the orb present, closing just tucks the window away; GLINT keeps running in the orb.
-        if (App.Current.IsOrbVisible) sender.Hide();
+        // Closing just tucks the window away; GLINT keeps running in the tray / orb (reminders need it alive).
+        if (App.Current.CanRunInBackground)
+        {
+            sender.Hide();
+            App.Current.OnMainWindowHidden();
+        }
         else App.Current.Quit();
     }
 

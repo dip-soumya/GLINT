@@ -17,7 +17,7 @@ public sealed class ConversationServiceTests : IDisposable
     public ConversationServiceTests()
     {
         _store = Db.Store(_dir);
-        _sut = new ConversationService(_model, _store, new FakeSettingsStore(), _activity, TimeProvider.System, NullLogger<ConversationService>.Instance);
+        _sut = new ConversationService(_model, _store, new FakeSettingsStore(), _activity, NoMemory.Instance, TimeProvider.System, NullLogger<ConversationService>.Instance);
     }
 
     public void Dispose() => _dir.Dispose();
@@ -87,7 +87,7 @@ public sealed class ConversationServiceTests : IDisposable
         await using var first = _sut.StreamReplyAsync(c.Id, "x", cts.Token).GetAsyncEnumerator(cts.Token);
         Assert.True(await first.MoveNextAsync());
 
-        await Assert.ThrowsAsync<InvalidOperationException>(async () => await _sut.StreamReplyAsync(c.Id, "y", Ct).ToListAsync(Ct));
+        await Assert.ThrowsAsync<ConversationBusyException>(async () => await _sut.StreamReplyAsync(c.Id, "y", Ct).ToListAsync(Ct));
         await cts.CancelAsync();
     }
 

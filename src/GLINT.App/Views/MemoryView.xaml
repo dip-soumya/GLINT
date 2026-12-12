@@ -1,0 +1,135 @@
+<UserControl
+    x:Class="GLINT.App.Views.MemoryView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:GLINT.App"
+    xmlns:mem="using:GLINT.Core.Memory">
+
+    <UserControl.Resources>
+        <DataTemplate x:Key="MemoryTemplate" x:DataType="mem:MemoryItem">
+            <Border Style="{StaticResource GlintCardStyle}" Padding="14,12" Margin="0,0,0,8">
+                <Grid ColumnSpacing="14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="36" Height="36" CornerRadius="11" Background="{x:Bind app:Ui.KindTint(Kind)}" VerticalAlignment="Top">
+                        <FontIcon Glyph="{x:Bind app:Ui.KindGlyph(Kind)}" FontSize="15" Foreground="{x:Bind app:Ui.KindBrush(Kind)}" />
+                    </Border>
+                    <TextBlock Grid.Column="1" Text="{x:Bind Describe()}" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="14" LineHeight="21" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                        <Button Style="{StaticResource GlintGhostButtonStyle}" Padding="9,7" Tag="{x:Bind}" Click="Edit_Click" ToolTipService.ToolTip="Edit">
+                            <FontIcon Glyph="&#xE70F;" FontSize="13" Foreground="{StaticResource GlintMutedTextBrush}" />
+                        </Button>
+                        <Button Style="{StaticResource GlintGhostButtonStyle}" Padding="9,7" Tag="{x:Bind}" Click="Delete_Click" ToolTipService.ToolTip="Forget this">
+                            <FontIcon Glyph="&#xE74D;" FontSize="13" Foreground="{StaticResource GlintMutedTextBrush}" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <Style x:Key="StatTile" TargetType="Border" BasedOn="{StaticResource GlintCardStyle}">
+            <Setter Property="Padding" Value="16,14" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer>
+        <StackPanel MaxWidth="760" Margin="40,4,40,32" Spacing="6">
+            <TextBlock Text="What GLINT knows" Style="{StaticResource GlintTitleStyle}" />
+            <TextBlock Foreground="{StaticResource GlintMutedTextBrush}" FontSize="14" TextWrapping="Wrap"
+                       Text="Picked up from your conversations, used to remind you and to answer like someone who knows you. Stored on this PC, encrypted." />
+
+            <!-- At a glance -->
+            <Grid ColumnSpacing="10" Margin="0,18,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource StatTile}">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="{x:Bind ViewModel.People.Count, Mode=OneWay}" Style="{StaticResource GlintTitleStyle}" Foreground="{StaticResource GlintAccentBrightBrush}" />
+                        <TextBlock Text="People" Style="{StaticResource GlintCaptionStyle}" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource StatTile}">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="{x:Bind ViewModel.Events.Count, Mode=OneWay}" Style="{StaticResource GlintTitleStyle}" Foreground="{StaticResource GlintAmberBrush}" />
+                        <TextBlock Text="Events" Style="{StaticResource GlintCaptionStyle}" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Style="{StaticResource StatTile}">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="{x:Bind ViewModel.Facts.Count, Mode=OneWay}" Style="{StaticResource GlintTitleStyle}" Foreground="{StaticResource GlintMintBrush}" />
+                        <TextBlock Text="About you" Style="{StaticResource GlintCaptionStyle}" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="3" Style="{StaticResource StatTile}">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="{x:Bind ViewModel.Lessons.Count, Mode=OneWay}" Style="{StaticResource GlintTitleStyle}" Foreground="#FFC2A8FF" />
+                        <TextBlock Text="Lessons learned" Style="{StaticResource GlintCaptionStyle}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Teach -->
+            <Border CornerRadius="20" Padding="8,6,6,6" Margin="0,12,0,0" Background="{StaticResource GlintComposerBrush}"
+                    BorderBrush="{StaticResource GlintStrokeStrongBrush}" BorderThickness="1">
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="34" Height="34" CornerRadius="17" Background="{StaticResource GlintAccentTintBrush}" Margin="4,0,0,0">
+                        <FontIcon Glyph="&#xE82F;" FontSize="14" Foreground="{StaticResource GlintAccentBrightBrush}" />
+                    </Border>
+                    <TextBox Grid.Column="1" Style="{StaticResource GlintBareTextBoxStyle}" VerticalAlignment="Center"
+                             PlaceholderText="Teach GLINT something: “Riya's birthday is 4 March, she loves F1”"
+                             Text="{x:Bind ViewModel.Draft, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" KeyDown="Draft_KeyDown">
+                        <TextBox.Resources>
+                            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                            <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+                        </TextBox.Resources>
+                    </TextBox>
+                    <Button Grid.Column="2" Content="Remember" Style="{StaticResource GlintPrimaryButtonStyle}" Command="{x:Bind ViewModel.TeachCommand}" />
+                </Grid>
+            </Border>
+            <InfoBar IsClosable="False" IsOpen="{x:Bind app:Ui.HasText(ViewModel.StatusMessage), Mode=OneWay}"
+                     Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" Severity="{x:Bind app:Ui.Severity(ViewModel.IsStatusError), Mode=OneWay}" />
+
+            <!-- Nothing yet -->
+            <Border Style="{StaticResource GlintCardStyle}" Margin="0,16,0,0" Padding="22,26" Visibility="{x:Bind app:Ui.Visible(ViewModel.IsEmpty), Mode=OneWay}">
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                    <FontIcon Glyph="&#xE82F;" FontSize="26" Foreground="{StaticResource GlintAccentBrightBrush}" />
+                    <TextBlock Text="Nothing yet" Style="{StaticResource GlintStrongStyle}" HorizontalAlignment="Center" />
+                    <TextBlock Style="{StaticResource GlintCaptionStyle}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420"
+                               Text="Mention people, birthdays, interviews or projects while you chat, or say “remember that…”." />
+                </StackPanel>
+            </Border>
+
+            <StackPanel Visibility="{x:Bind app:Ui.VisibleIfAny(ViewModel.Lessons.Count), Mode=OneWay}">
+                <TextBlock Text="WHAT GLINT HAS LEARNED" Style="{StaticResource GlintSectionStyle}" Margin="4,22,0,10" />
+                <ItemsControl ItemsSource="{x:Bind ViewModel.Lessons}" ItemTemplate="{StaticResource MemoryTemplate}" />
+            </StackPanel>
+            <StackPanel Visibility="{x:Bind app:Ui.VisibleIfAny(ViewModel.People.Count), Mode=OneWay}">
+                <TextBlock Text="PEOPLE" Style="{StaticResource GlintSectionStyle}" Margin="4,22,0,10" />
+                <ItemsControl ItemsSource="{x:Bind ViewModel.People}" ItemTemplate="{StaticResource MemoryTemplate}" />
+            </StackPanel>
+            <StackPanel Visibility="{x:Bind app:Ui.VisibleIfAny(ViewModel.Events.Count), Mode=OneWay}">
+                <TextBlock Text="EVENTS" Style="{StaticResource GlintSectionStyle}" Margin="4,22,0,10" />
+                <ItemsControl ItemsSource="{x:Bind ViewModel.Events}" ItemTemplate="{StaticResource MemoryTemplate}" />
+            </StackPanel>
+            <StackPanel Visibility="{x:Bind app:Ui.VisibleIfAny(ViewModel.Facts.Count), Mode=OneWay}">
+                <TextBlock Text="ABOUT YOU" Style="{StaticResource GlintSectionStyle}" Margin="4,22,0,10" />
+                <ItemsControl ItemsSource="{x:Bind ViewModel.Facts}" ItemTemplate="{StaticResource MemoryTemplate}" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

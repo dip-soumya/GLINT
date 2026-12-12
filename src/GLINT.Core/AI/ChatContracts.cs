@@ -13,7 +13,8 @@ public sealed record ChatMessage(ChatRole Role, IReadOnlyList<ContentPart> Parts
     public static ChatMessage FromText(ChatRole role, string text) => new(role, [new TextPart(text)]);
 }
 
-public sealed record GenerationOptions(double? Temperature = null, int? MaxOutputTokens = null);
+/// <param name="JsonOutput">Ask the provider for a single JSON object (structured extraction).</param>
+public sealed record GenerationOptions(double? Temperature = null, int? MaxOutputTokens = null, bool JsonOutput = false);
 
 public sealed record ChatRequest(
     string Model,

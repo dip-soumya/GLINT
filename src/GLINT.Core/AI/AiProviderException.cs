@@ -3,12 +3,12 @@ namespace GLINT.Core.AI;
 public enum AiErrorKind { MissingApiKey, Authentication, RateLimited, InvalidRequest, ContentBlocked, Unavailable, Network, Timeout, Unknown }
 
 /// <summary>Normalised provider failure. <see cref="UserMessage"/> is safe to show in the UI (never contains secrets).</summary>
-public sealed class AiProviderException(AiErrorKind kind, string message, Exception? inner = null)
+public sealed class AiProviderException(AiErrorKind kind, string message, Exception? inner = null, string? userMessage = null)
     : Exception(message, inner)
 {
     public AiErrorKind Kind { get; } = kind;
 
-    public string UserMessage => Kind switch
+    public string UserMessage => userMessage ?? Kind switch
     {
         AiErrorKind.MissingApiKey => "No Gemini API key is configured. Add one in Settings.",
         AiErrorKind.Authentication => "The API key was rejected. Check it in Settings.",

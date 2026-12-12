@@ -120,6 +120,13 @@ internal sealed class StalledStream : Stream
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 }
 
+internal sealed class NoMemory : GLINT.Core.Memory.IPersonalMemory
+{
+    public static NoMemory Instance { get; } = new();
+    public Task<string?> BuildContextAsync(DateTimeOffset now, CancellationToken ct = default) => Task.FromResult<string?>(null);
+    public void Learn(string userText, string? model = null) { }
+}
+
 internal static class Db
 {
     public static SqliteConversationStore Store(TempDir dir, TimeProvider? time = null)

@@ -40,17 +40,25 @@ public sealed partial class GeminiChatModel(HttpClient http, ISecretStore secret
             }, key, watchdog, cancellationToken).ConfigureAwait(false);
 
         using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(watchdog.Token).ConfigureAwait(false), Encoding.UTF8);
+        var finished = false;
         while (true)
         {
             watchdog.CancelAfter(IdleTimeout);
             string? line;
             try { line = await reader.ReadLineAsync(watchdog.Token).ConfigureAwait(false); }
             catch (Exception ex) when (Classify(ex, cancellationToken) is { } mapped) { throw mapped; }
-            if (line is null) yield break;
+            if (line is null)
+            {
+                // A stream that ends without a finish reason was cut off; a partial reply mustn't pass as complete.
+                if (!finished) throw new AiProviderException(AiErrorKind.Network, "Gemini's reply was cut off.");
+                yield break;
+            }
             if (!line.StartsWith("data:", StringComparison.Ordinal)) continue;
 
             var chunk = ParseEvent(line.AsSpan(5).Trim());
-            if (chunk is not null) yield return chunk;
+            if (chunk is null) continue;
+            finished |= chunk.FinishReason is not null;
+            yield return chunk;
         }
     }
 
@@ -166,6 +174,9 @@ public sealed partial class GeminiChatModel(HttpClient http, ISecretStore secret
         try { r = JsonSerializer.Deserialize(json, GeminiJson.Default.GResponse); }
         catch (JsonException ex) { throw new AiProviderException(AiErrorKind.Unknown, "Malformed stream event from Gemini.", ex); }
         if (r is null) return null;
+        // Errors can also arrive mid-stream (after a 200); swallowing them would look like a reply that just stops.
+        if (r.Error is { } error)
+            throw new AiProviderException(MapStatus((HttpStatusCode)error.Code, error.Status, error.Message ?? ""), error.Message ?? "Gemini stream error.");
         if (r.PromptFeedback?.BlockReason is { } block)
             throw new AiProviderException(AiErrorKind.ContentBlocked, $"Prompt blocked: {block}");
 
@@ -204,7 +215,9 @@ public sealed partial class GeminiChatModel(HttpClient http, ISecretStore secret
             contents.Add(new GContent(m.Role == ChatRole.User ? "user" : "model", parts));
         }
         var system = string.IsNullOrWhiteSpace(request.SystemInstruction) ? null : new GContent(null, [new GPart(Text: request.SystemInstruction)]);
-        var config = request.Options is { } o ? new GGenerationConfig(o.Temperature, o.MaxOutputTokens) : null;
+        var config = request.Options is { } o
+            ? new GGenerationConfig(o.Temperature, o.MaxOutputTokens, o.JsonOutput ? "application/json" : null)
+            : null;
         return new GeminiRequest(contents, system, config);
     }
 

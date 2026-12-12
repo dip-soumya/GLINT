@@ -7,9 +7,9 @@ internal sealed record GeminiRequest(List<GContent> Contents, GContent? SystemIn
 internal sealed record GContent(string? Role, List<GPart> Parts);
 internal sealed record GPart(string? Text = null, GInlineData? InlineData = null, bool? Thought = null);
 internal sealed record GInlineData(string MimeType, string Data);
-internal sealed record GGenerationConfig(double? Temperature, int? MaxOutputTokens);
+internal sealed record GGenerationConfig(double? Temperature, int? MaxOutputTokens, string? ResponseMimeType = null);
 
-internal sealed record GResponse(List<GCandidate>? Candidates, GPromptFeedback? PromptFeedback, GUsage? UsageMetadata);
+internal sealed record GResponse(List<GCandidate>? Candidates, GPromptFeedback? PromptFeedback, GUsage? UsageMetadata, GErrorBody? Error = null);
 internal sealed record GCandidate(GContent? Content, string? FinishReason);
 internal sealed record GPromptFeedback(string? BlockReason);
 internal sealed record GUsage(int PromptTokenCount, int CandidatesTokenCount);

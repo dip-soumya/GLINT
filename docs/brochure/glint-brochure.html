@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GLINT: your PC finally listens</title>
+<style>
+  @page { size: A4; margin: 0; }
+  :root {
+    --bg: #06080d; --card: rgba(18,23,33,.86); --stroke: rgba(255,255,255,.09); --strong: rgba(255,255,255,.16);
+    --text: #f2f5fb; --muted: #a3acbd; --faint: #6f788a;
+    --blue: #4cc2ff; --indigo: #6b7cff; --violet: #9b6cff; --mint: #3ddc97; --amber: #ffb547; --rose: #ff6b8b;
+    --aurora: linear-gradient(100deg, #4cc2ff 0%, #6b7cff 50%, #9b6cff 100%);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); }
+  body { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; color: var(--text);
+         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 210mm; height: 297mm; position: relative; overflow: hidden; padding: 17mm 16mm 14mm;
+          page-break-after: always; break-after: page; background: var(--bg); }
+  .page:last-child { page-break-after: auto; break-after: auto; }
+  .glow { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .55; z-index: 0; }
+  .g-blue { background: #1f6fff; } .g-violet { background: #7a3cff; } .g-mint { background: #12a877; }
+  .content { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; }
+  .eyebrow { font-size: 10.5px; letter-spacing: .28em; font-weight: 700; color: var(--blue); text-transform: uppercase; }
+  h1 { font-size: 64px; line-height: 1.0; font-weight: 700; letter-spacing: -.035em; }
+  h2 { font-size: 38px; line-height: 1.06; font-weight: 700; letter-spacing: -.03em; margin-top: 8px; }
+  .grad { background: var(--aurora); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { font-size: 15.5px; line-height: 1.55; color: var(--muted); margin-top: 14px; max-width: 150mm; }
+  .card { background: var(--card); border: 1px solid var(--stroke); border-radius: 16px; padding: 16px 17px; }
+  .icon { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 17px; margin-bottom: 11px; }
+  .t-blue { background: rgba(76,194,255,.14); color: var(--blue); } .t-violet { background: rgba(155,108,255,.16); color: #c2a8ff; }
+  .t-mint { background: rgba(61,220,151,.14); color: var(--mint); } .t-amber { background: rgba(255,181,71,.14); color: var(--amber); }
+  .t-rose { background: rgba(255,107,139,.14); color: var(--rose); }
+  .card h3 { font-size: 15px; font-weight: 650; margin-bottom: 5px; }
+  .card p { font-size: 12px; line-height: 1.5; color: var(--muted); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 11px; }
+  .shot { border-radius: 14px; border: 1px solid var(--strong); width: 100%; display: block;
+          box-shadow: 0 30px 80px rgba(40,90,255,.28), 0 0 0 1px rgba(255,255,255,.04); }
+  .chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 16px; font-size: 11.5px;
+          border: 1px solid var(--stroke); background: rgba(255,255,255,.05); color: var(--muted); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mint); }
+  .key { display: inline-block; padding: 2px 8px 3px; border-radius: 6px; border: 1px solid var(--strong);
+         border-bottom-width: 2px; background: rgba(255,255,255,.06); font-size: 11.5px; font-weight: 650; color: var(--text); }
+  .footer { margin-top: auto; display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: var(--faint);
+            letter-spacing: .06em; padding-top: 10px; }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; letter-spacing: .32em; font-size: 13px; }
+  svg.spark path { fill: url(#sg); }
+
+  /* Cover */
+  .cover-mark { width: 92px; height: 92px; filter: drop-shadow(0 0 28px rgba(90,150,255,.75)); }
+  .tagline { font-size: 19px; line-height: 1.5; color: var(--muted); margin-top: 18px; max-width: 150mm; }
+  .tagline b { color: var(--text); font-weight: 600; }
+  .meaning { font-size: 11px; color: var(--faint); letter-spacing: .14em; text-transform: uppercase; margin-top: 16px; }
+  .meaning b { color: var(--muted); font-weight: 600; }
+
+  /* Steps */
+  .steps { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 11px; margin-top: 20px; }
+  .step { position: relative; }
+  .num { font-size: 40px; font-weight: 700; line-height: 1; margin-bottom: 8px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 11px; margin-top: 14px; }
+  .stat { text-align: left; }
+  .stat .v { font-size: 27px; font-weight: 700; letter-spacing: -.02em; }
+  .stat .l { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.35; }
+
+  /* Commands */
+  .cmd { display: grid; grid-template-columns: 1fr; gap: 6px; }
+  .say { font-size: 14px; font-weight: 600; }
+  .say::before { content: "\201C"; color: var(--blue); } .say::after { content: "\201D"; color: var(--blue); }
+  .does { font-size: 11.5px; line-height: 1.5; color: var(--muted); }
+  .does b { color: var(--text); font-weight: 600; }
+
+  /* Table */
+  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; margin-top: 16px; }
+  th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--stroke); }
+  th { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--faint); font-weight: 700; }
+  td.g { color: var(--text); font-weight: 600; } td.o { color: var(--faint); }
+  td.g::before { content: "\2713  "; color: var(--mint); font-weight: 700; }
+  col.glint { background: rgba(91,141,255,.07); }
+  .cta { border-radius: 20px; padding: 22px 24px; background: linear-gradient(120deg, rgba(76,194,255,.16), rgba(155,108,255,.2));
+         border: 1px solid rgba(143,180,255,.35); display: flex; justify-content: space-between; align-items: center; gap: 18px; }
+  .cta h3 { font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+  .cta p { font-size: 12.5px; color: var(--muted); margin-top: 5px; line-height: 1.5; }
+  .btn { background: var(--aurora); color: #06080c; font-weight: 700; font-size: 14px; padding: 12px 20px; border-radius: 22px; white-space: nowrap; }
+  .url { font-size: 12px; color: var(--blue); margin-top: 8px; font-weight: 600; letter-spacing: .02em; }
+  ul.checks { list-style: none; display: grid; gap: 8px; }
+  ul.checks li { font-size: 12.5px; line-height: 1.45; color: var(--muted); padding-left: 22px; position: relative; }
+  ul.checks li::before { content: "\2713"; position: absolute; left: 0; color: var(--mint); font-weight: 700; }
+  ul.checks b { color: var(--text); font-weight: 600; }
+</style>
+</head>
+<body>
+<svg width="1" height="1" style="position:absolute;left:-10px"><defs>
+  <linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fe0ff"/><stop offset=".5" stop-color="#6b8cff"/><stop offset="1" stop-color="#b48cff"/></linearGradient>
+  <symbol id="spark" viewBox="0 0 100 100"><path fill="url(#sg)" d="M50,2 C54,40 60,46 98,50 C60,54 54,60 50,98 C46,60 40,54 2,50 C40,46 46,40 50,2 Z"/></symbol>
+</defs></svg>
+
+<!-- 1 · Cover -->
+<section class="page" id="p1">
+  <div class="glow g-blue" style="width:420px;height:420px;right:-120px;top:-120px"></div>
+  <div class="glow g-violet" style="width:460px;height:460px;left:-180px;bottom:120px;opacity:.45"></div>
+  <div class="content">
+    <div class="brand"><svg class="spark" width="20" height="20"><use href="#spark"/></svg>GLINT</div>
+    <div style="margin-top:22mm">
+      <svg class="spark cover-mark"><use href="#spark"/></svg>
+      <h1 style="margin-top:22px">Your PC<br><span class="grad">finally listens.</span></h1>
+      <p class="tagline">Hold one key and say what you need. GLINT <b>sees your screen</b>, <b>does the clicking</b>, and <b>remembers what matters to you</b>. It runs on Windows and costs <b>nothing</b>.</p>
+      <div style="display:flex;gap:8px;margin-top:20px;flex-wrap:wrap">
+        <span class="chip"><span class="dot"></span>Voice-first</span>
+        <span class="chip"><span class="dot" style="background:var(--blue)"></span>Private by design</span>
+        <span class="chip"><span class="dot" style="background:var(--violet)"></span>$0 to run</span>
+      </div>
+    </div>
+    <img class="shot" src="../screenshots/home.png" style="margin-top:16mm">
+    <div class="footer"><span class="meaning"><b>G</b>uided <b>L</b>ayer for <b>I</b>ntelligent <b>N</b>avigation &amp; <b>T</b>asks</span><span>FOR WINDOWS 11</span></div>
+  </div>
+</section>
+
+<!-- 2 · What it is -->
+<section class="page" id="p2">
+  <div class="glow g-violet" style="width:380px;height:380px;right:-140px;top:60px;opacity:.4"></div>
+  <div class="content">
+    <span class="eyebrow">Meet GLINT</span>
+    <h2>Not another chat window.<br><span class="grad">A companion that does things.</span></h2>
+    <p class="lead">Most AI assistants live in a browser tab and leave the work to you. GLINT lives on your desktop as a small sparkle beside your cursor, ready the moment you need it. It hears you, sees what you see, and gets the job done.</p>
+
+    <div class="steps">
+      <div class="card step"><div class="num grad">1</div><h3>Hold the key</h3><p><span class="key">Ctrl</span> <span class="key">Alt</span> <span class="key">G</span> from any app, any time. No window to find, nothing to open.</p></div>
+      <div class="card step"><div class="num grad">2</div><h3>Just say it</h3><p>"What's this error?" "Play some lo-fi." "Open my resume." Say it the way you'd ask a friend.</p></div>
+      <div class="card step"><div class="num grad">3</div><h3>Watch it happen</h3><p>GLINT answers out loud in a natural voice, and it opens, clicks, types and plays for you.</p></div>
+    </div>
+
+    <div class="grid2" style="margin-top:11px">
+      <div class="card"><div class="icon t-blue">&#127908;</div><h3>It hears you</h3><p>Speech is recognised <b style="color:var(--text)">on your PC</b>. Hold to talk, or tap once and tap again. Select any text and press <span class="key">Ctrl</span> <span class="key">Alt</span> <span class="key">X</span> to ask about it.</p></div>
+      <div class="card"><div class="icon t-violet">&#128065;</div><h3>It sees your screen</h3><p>Every voice question can include a screenshot, so "what does this mean?" just works. GLINT can even fly to the exact button and point at it.</p></div>
+      <div class="card"><div class="icon t-mint">&#9995;</div><h3>It does the work</h3><p>Opens apps, plays music, finds files, types into Notepad and Word, drafts emails and texts. Anything risky waits for your yes.</p></div>
+      <div class="card"><div class="icon t-amber">&#10024;</div><h3>It remembers you</h3><p>Birthdays, interviews, the people in your life, how you write. GLINT reminds you at the right moment and learns when you teach it.</p></div>
+    </div>
+
+    <div class="card stats" style="margin-top:11px;padding:18px 20px">
+      <div class="stat"><div class="v grad">~2.5 s</div><div class="l">from letting go of the key to the first spoken word</div></div>
+      <div class="stat"><div class="v grad">14</div><div class="l">natural voices, made right on your PC</div></div>
+      <div class="stat"><div class="v grad">$0</div><div class="l">a month: no subscription, no credit card</div></div>
+      <div class="stat"><div class="v grad">1 key</div><div class="l">to talk, from any app, at any moment</div></div>
+    </div>
+    <div style="margin-top:26px;text-align:center">
+      <div style="font-size:30px;font-weight:700;letter-spacing:-.025em;line-height:1.15">The fastest way to get something done on your PC<br><span class="grad">is to just say it.</span></div>
+    </div>
+    <div class="footer"><div class="brand" style="font-size:10px"><svg class="spark" width="14" height="14"><use href="#spark"/></svg>GLINT</div><span>02</span></div>
+  </div>
+</section>
+
+<!-- 3 · In action -->
+<section class="page" id="p3">
+  <div class="glow g-blue" style="width:400px;height:400px;left:-160px;top:-100px;opacity:.45"></div>
+  <div class="content">
+    <span class="eyebrow">In action</span>
+    <h2>Say it. <span class="grad">Watch it happen.</span></h2>
+    <p class="lead">Real requests, handled end to end. GLINT tells you the main thing it's doing, then quietly does the rest.</p>
+
+    <div class="grid2" style="margin-top:18px">
+      <div class="card cmd"><div class="icon t-mint">&#9835;</div><div class="say">Play Blinding Lights</div><div class="does">Opens <b>Spotify</b>, searches, picks the right song and <b>checks it's actually playing</b> before saying so.</div></div>
+      <div class="card cmd"><div class="icon t-amber">&#128193;</div><div class="say">Open my resume</div><div class="does">Searches your PC by name <b>or by what's inside</b> and opens your file. If there's more than one, it asks which.</div></div>
+      <div class="card cmd"><div class="icon t-violet">&#9888;</div><div class="say">What's this error?</div><div class="does">Reads your screen, explains the problem <b>in plain words</b> and how to fix it, and <b>points</b> at what to click.</div></div>
+      <div class="card cmd"><div class="icon t-rose">&#128172;</div><div class="say">Wish Riya happy birthday</div><div class="does">Drafts the message <b>in your own style</b> on WhatsApp or email and reads it back. It sends <b>only after you say yes</b>.</div></div>
+      <div class="card cmd"><div class="icon t-blue">&#9728;</div><div class="say">Do I need an umbrella tomorrow?</div><div class="does">Checks the <b>live forecast</b> for your city. News and scores come from a <b>live web search</b>, with sources.</div></div>
+      <div class="card cmd"><div class="icon t-blue">&#9201;</div><div class="say">Lock in until 6</div><div class="does">Starts a focus session with a ring around the sparkle. Drift to YouTube and GLINT <b>calls you out</b>.</div></div>
+    </div>
+
+    <img class="shot" src="../screenshots/chat.png" style="margin-top:14px;height:330px;object-fit:cover;object-position:top">
+    <div class="footer"><div class="brand" style="font-size:10px"><svg class="spark" width="14" height="14"><use href="#spark"/></svg>GLINT</div><span>03</span></div>
+  </div>
+</section>
+
+<!-- 4 · Memory & life -->
+<section class="page" id="p4">
+  <div class="glow g-violet" style="width:420px;height:420px;right:-160px;top:-80px;opacity:.45"></div>
+  <div class="glow g-mint" style="width:300px;height:300px;left:-140px;bottom:40px;opacity:.25"></div>
+  <div class="content">
+    <span class="eyebrow">Memory</span>
+    <h2>It remembers,<br><span class="grad">so you don't have to.</span></h2>
+    <p class="lead">Mention a birthday, an interview or a project while you chat and GLINT keeps it, encrypted, on your PC. Then it shows up at the right moment, out loud.</p>
+
+    <img class="shot" src="../screenshots/memory.png" style="margin-top:16px">
+
+    <div class="grid3" style="margin-top:14px">
+      <div class="card"><div class="icon t-amber">&#9788;</div><h3>Morning brief</h3><p>What's coming up today, spoken around 9:00, and only when there's something worth saying.</p></div>
+      <div class="card"><div class="icon t-violet">&#9790;</div><h3>Nightly recap</h3><p>Your day, the promises you made, and what tomorrow holds.</p></div>
+      <div class="card"><div class="icon t-rose">&#127873;</div><h3>Never miss a birthday</h3><p>A heads-up with gift ideas ahead of time, then a wish written in your style.</p></div>
+      <div class="card"><div class="icon t-blue">&#127891;</div><h3>Mock interviews</h3><p>Practise with a realistic interviewer and get honest feedback before the real one.</p></div>
+      <div class="card"><div class="icon t-mint">&#128161;</div><h3>Learns from you</h3><p>Teach it once ("always use the Spotify app") and it follows that from then on.</p></div>
+      <div class="card"><div class="icon t-violet">&#128274;</div><h3>Vent privately</h3><p>Listener mode marks those talks private and never searches the web. With a local model, they never leave your PC.</p></div>
+    </div>
+    <div class="footer"><div class="brand" style="font-size:10px"><svg class="spark" width="14" height="14"><use href="#spark"/></svg>GLINT</div><span>04</span></div>
+  </div>
+</section>
+
+<!-- 5 · Private, free, get it -->
+<section class="page" id="p5">
+  <div class="glow g-blue" style="width:440px;height:440px;left:-170px;top:-120px;opacity:.45"></div>
+  <div class="glow g-violet" style="width:420px;height:420px;right:-160px;bottom:-120px;opacity:.5"></div>
+  <div class="content">
+    <span class="eyebrow">Private &amp; free</span>
+    <h2>Private by design.<br><span class="grad">Free by default.</span></h2>
+    <p class="lead">GLINT is built to cost nothing and to keep your life on your own machine.</p>
+
+    <div class="grid2" style="margin-top:18px;align-items:start">
+      <ul class="checks card" style="padding:18px 18px">
+        <li><b>Your memories stay on your PC</b>, encrypted with your Windows account.</li>
+        <li><b>Your voice is recognised on your PC.</b> No audio is uploaded.</li>
+        <li><b>GLINT's voice is made on your PC</b>, so it sounds natural without the cloud.</li>
+        <li><b>Your API key is encrypted</b> and never written to a log.</li>
+        <li><b>Screenshots go only to the model that answers</b>, and only when you ask.</li>
+        <li><b>Asks before anything risky</b>: commands, downloads, sending, replacing files.</li>
+      </ul>
+      <ul class="checks card" style="padding:18px 18px">
+        <li><b>$0 to run</b> with Google Gemini's free tier.</li>
+        <li><b>Optional local AI</b> through Ollama: free, and private talks stay on your PC.</li>
+        <li><b>Free web search and weather</b>, with no extra keys or accounts.</li>
+        <li><b>Stays out of your way</b>: hides during fullscreen games, dozes when you're idle, lives in the tray.</li>
+        <li><b>Starts with Windows</b>, so reminders never miss.</li>
+        <li><b>Sleep nudge</b>: after midnight, it tells you to go to bed. Once.</li>
+      </ul>
+    </div>
+
+    <table>
+      <colgroup><col><col class="glint"><col></colgroup>
+      <tr><th></th><th style="color:var(--blue)">GLINT</th><th>Typical browser AI chat</th></tr>
+      <tr><td>Monthly cost</td><td class="g">$0</td><td class="o">Often a paid plan for the best features</td></tr>
+      <tr><td>Where it lives</td><td class="g">Beside your cursor, in every app</td><td class="o">In a tab you have to switch to</td></tr>
+      <tr><td>Sees your screen on its own</td><td class="g">Yes, when you talk</td><td class="o">Only if you paste a screenshot</td></tr>
+      <tr><td>Clicks, types and opens apps</td><td class="g">Yes, and asks before risky steps</td><td class="o">No, you do it yourself</td></tr>
+      <tr><td>Remembers your people and dates</td><td class="g">Yes, and reminds you out loud</td><td class="o">Rarely, and never out loud</td></tr>
+    </table>
+
+    <div class="cta" style="margin-top:18px">
+      <div>
+        <h3>Get GLINT. <span class="grad">It's free.</span></h3>
+        <p>All you need is Windows 11 and a free Gemini key. Build it from GitHub,<br>paste your key, then hold <span class="key">Ctrl</span> <span class="key">Alt</span> <span class="key">G</span> and say hello.</p>
+        <div class="url">github.com/dip-soumya/GLINT</div>
+      </div>
+      <div class="btn">Get it on GitHub &#8594;</div>
+    </div>
+    <div class="footer"><span class="meaning" style="margin:0"><b>G</b>uided <b>L</b>ayer for <b>I</b>ntelligent <b>N</b>avigation &amp; <b>T</b>asks</span><span>05</span></div>
+  </div>
+</section>
+
+<script>
+  // ?page=N shows a single page (used to preview pages as images).
+  const n = new URLSearchParams(location.search).get("page");
+  if (n) document.querySelectorAll(".page").forEach((p, i) => { if (i + 1 != n) p.style.display = "none"; });
+</script>
+</body>
+</html>

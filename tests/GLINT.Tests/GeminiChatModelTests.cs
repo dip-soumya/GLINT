@@ -47,6 +47,19 @@ public sealed class GeminiChatModelTests
         Assert.Equal(0.5, doc.RootElement.GetProperty("generationConfig").GetProperty("temperature").GetDouble());
     }
 
+    [Fact]
+    public async Task Errors_mid_stream_and_cut_off_streams_are_not_passed_off_as_complete_replies()
+    {
+        // Seen live on the free tier under load: a 200 stream that turns into an error event.
+        var (busy, _) = await CreateAsync(ScriptedHandler.Sse(Hello,
+            """{"error":{"code":503,"message":"This model is currently experiencing high demand.","status":"UNAVAILABLE"}}"""));
+        var ex = await Assert.ThrowsAsync<AiProviderException>(async () => await busy.StreamAsync(Request, Ct).ToListAsync(Ct));
+        Assert.Equal(AiErrorKind.Unavailable, ex.Kind);
+
+        var (cut, _) = await CreateAsync(ScriptedHandler.Sse(Hello)); // no finish reason, then the connection ends
+        Assert.Equal(AiErrorKind.Network, (await Assert.ThrowsAsync<AiProviderException>(async () => await cut.StreamAsync(Request, Ct).ToListAsync(Ct))).Kind);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized, "", AiErrorKind.Authentication)]
     [InlineData(HttpStatusCode.BadRequest, """{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT"}}""", AiErrorKind.Authentication)]

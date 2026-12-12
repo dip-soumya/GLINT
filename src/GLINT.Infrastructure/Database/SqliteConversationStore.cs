@@ -53,6 +53,25 @@ public sealed class SqliteConversationStore(SqliteDatabase db, TimeProvider time
         return list;
     }
 
+    public async Task<IReadOnlyList<StoredMessage>> GetUserMessagesAsync(DateTimeOffset? since, int limit, CancellationToken ct = default)
+    {
+        await using var c = await db.OpenAsync(ct).ConfigureAwait(false);
+        await using var cmd = c.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, conversation_id, content, status, created_at FROM messages
+            WHERE role = $user AND created_at >= $since ORDER BY id DESC LIMIT $n;
+            """;
+        cmd.Parameters.AddWithValue("$user", (int)ChatRole.User);
+        cmd.Parameters.AddWithValue("$since", since?.ToUnixTimeMilliseconds() ?? 0);
+        cmd.Parameters.AddWithValue("$n", limit);
+        var list = new List<StoredMessage>(Math.Min(limit, 256));
+        await using var r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await r.ReadAsync(ct).ConfigureAwait(false))
+            list.Add(new StoredMessage(r.GetInt64(0), Guid.Parse(r.GetString(1)), ChatRole.User, r.GetString(2),
+                (MessageStatus)r.GetInt32(3), DateTimeOffset.FromUnixTimeMilliseconds(r.GetInt64(4))));
+        return list;
+    }
+
     public async Task<StoredMessage> AppendMessageAsync(Guid conversationId, ChatRole role, string text, MessageStatus status, CancellationToken ct = default)
     {
         var now = time.GetUtcNow();
@@ -78,6 +97,18 @@ public sealed class SqliteConversationStore(SqliteDatabase db, TimeProvider time
 
     public Task RenameAsync(Guid conversationId, string title, CancellationToken ct = default)
         => ExecuteAsync("UPDATE conversations SET title = $t WHERE id = $c;", conversationId, ct, ("$t", title));
+
+    public async Task<bool> IsPrivateAsync(Guid conversationId, CancellationToken ct = default)
+    {
+        await using var c = await db.OpenAsync(ct).ConfigureAwait(false);
+        await using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT private FROM conversations WHERE id = $c;";
+        cmd.Parameters.AddWithValue("$c", conversationId.ToString());
+        return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is long p && p != 0;
+    }
+
+    public Task SetPrivateAsync(Guid conversationId, bool isPrivate, CancellationToken ct = default)
+        => ExecuteAsync("UPDATE conversations SET private = $p WHERE id = $c;", conversationId, ct, ("$p", isPrivate ? 1 : 0));
 
     public Task DeleteAsync(Guid conversationId, CancellationToken ct = default)
         => ExecuteAsync("DELETE FROM conversations WHERE id = $c;", conversationId, ct);

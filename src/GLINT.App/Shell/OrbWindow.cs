@@ -1,5 +1,7 @@
 using GLINT.App.Components;
 using GLINT.Core.Assistant;
+using GLINT.Core.Focus;
+using GLINT.Core.Memory;
 using GLINT.Core.Settings;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI;
@@ -26,16 +28,29 @@ public sealed partial class OrbWindow : Window
     private const int EdgeMarginDip = 24;
     private const int DragThresholdPx = 4;
 
+    private const int CursorGapDip = 20;
+
     private readonly GlintOrb _orb = new();
     private readonly DispatcherQueueTimer _settleTimer;
+    private readonly DispatcherQueueTimer _returnTimer;
     private readonly nint _hwnd;
+    /// <summary>Where the orb lives while it is visiting the cursor; null when it is at home.</summary>
+    private PointInt32? _home;
     private bool _pressed, _dragging;
     private NativeMethods.POINT _pressCursor;
     private PointInt32 _pressWindow;
 
-    public OrbWindow(IAssistantActivity activity, ISettingsStore settings, ILogger<OrbWindow> logger)
+    private readonly FocusService _focus;
+    private readonly IUserPresence _presence;
+    private readonly IForegroundWatcher _foreground;
+    private readonly DispatcherQueueTimer _ambient;
+    private bool _hiddenForFullscreen;
+    internal static readonly TimeSpan DozeAfter = TimeSpan.FromMinutes(10);
+
+    public OrbWindow(IAssistantActivity activity, ISettingsStore settings, ILogger<OrbWindow> logger,
+        FocusService focus, IUserPresence presence, IForegroundWatcher foreground)
     {
-        (_settings, _logger) = (settings, logger);
+        (_settings, _logger, _focus, _presence, _foreground) = (settings, logger, focus, presence, foreground);
         _hwnd = Win32Interop.GetWindowFromWindowId(AppWindow.Id);
         Title = "GLINT Orb";
 
@@ -56,9 +71,24 @@ public sealed partial class OrbWindow : Window
         // Completed/Error are momentary signals; the orb settles back to Idle on its own.
         _settleTimer = DispatcherQueue.CreateTimer();
         _settleTimer.IsRepeating = false;
-        _settleTimer.Tick += (_, _) => _orb.SetState(AssistantState.Idle);
+        _settleTimer.Tick += (_, _) =>
+        {
+            _orb.SetState(AssistantState.Idle);
+            ScheduleReturn();
+        };
+        _returnTimer = DispatcherQueue.CreateTimer();
+        _returnTimer.IsRepeating = false;
+        _returnTimer.Interval = TimeSpan.FromSeconds(3);
+        _returnTimer.Tick += (_, _) => ReturnHome();
 
         activity.StateChanged += (_, state) => DispatcherQueue.TryEnqueue(() => Render(state));
+
+        // Focus timer ring, game mode and dozing are cheap checks; once every two seconds is plenty.
+        _ambient = DispatcherQueue.CreateTimer();
+        _ambient.Interval = TimeSpan.FromSeconds(2);
+        _ambient.Tick += (_, _) => Ambient();
+        _ambient.Start();
+        focus.Changed += (_, _) => DispatcherQueue.TryEnqueue(Ambient);
         AppWindow.Closing += (_, e) =>
         {
             if (App.Current.IsExiting) return;
@@ -66,6 +96,35 @@ public sealed partial class OrbWindow : Window
             AppWindow.Hide();
         };
     }
+
+    public nint Handle => _hwnd;
+
+    private void Ambient()
+    {
+        var s = _settings.Current;
+        _orb.SetFocus(_focus.Current?.Remaining(DateTimeOffset.Now));
+
+        // Game mode: get out of the way of fullscreen games and videos, and come back afterwards.
+        var fullscreen = s.GameMode && _foreground.Current()?.IsFullscreen == true;
+        if (fullscreen && AppWindow.IsVisible) { AppWindow.Hide(); _hiddenForFullscreen = true; }
+        else if (!fullscreen && _hiddenForFullscreen)
+        {
+            _hiddenForFullscreen = false;
+            if (s.ShowOrb && s.Companion == CompanionStyle.Orb) Show();
+        }
+
+        var hour = DateTime.Now.Hour;
+        var night = s.QuietFromHour != s.QuietUntilHour && (s.QuietFromHour < s.QuietUntilHour
+            ? hour >= s.QuietFromHour && hour < s.QuietUntilHour
+            : hour >= s.QuietFromHour || hour < s.QuietUntilHour);
+        _orb.SetDozing(_presence.IdleTime >= DozeAfter || (night && _presence.IdleTime >= TimeSpan.FromMinutes(1)));
+    }
+
+    /// <summary>GLINT has something to say on its own (a reminder): come over to the cursor first, like someone walking up.</summary>
+    public void ComeOver() => DispatcherQueue.TryEnqueue(HopToCursor);
+
+    /// <summary>Mic loudness 0–1 while listening; safe to call from any thread.</summary>
+    public void ShowMicLevel(float level) => DispatcherQueue.TryEnqueue(() => _orb.SetLevel(level));
 
     public void Show()
     {
@@ -75,12 +134,40 @@ public sealed partial class OrbWindow : Window
     private void Render(AssistantState state)
     {
         _settleTimer.Stop();
+        _returnTimer.Stop();
         _orb.SetState(state);
         if (state is AssistantState.Completed or AssistantState.Error)
         {
             _settleTimer.Interval = TimeSpan.FromSeconds(state == AssistantState.Completed ? 2.5 : 5);
             _settleTimer.Start();
         }
+        else if (state == AssistantState.Listening) HopToCursor();
+        else if (state == AssistantState.Idle) ScheduleReturn();
+    }
+
+    /// <summary>While you talk to GLINT, the orb sits next to your cursor (if enabled), then goes back home.</summary>
+    private void HopToCursor()
+    {
+        if (!_settings.Current.OrbFollowsCursor || !AppWindow.IsVisible || _pressed || !NativeMethods.GetCursorPos(out var cursor)) return;
+        var size = AppWindow.Size.Width;
+        var gap = (int)Math.Round(CursorGapDip * NativeMethods.ScaleFor(_hwnd));
+        var work = DisplayArea.GetFromPoint(new PointInt32(cursor.X, cursor.Y), DisplayAreaFallback.Nearest).WorkArea;
+        var x = cursor.X + gap + size <= work.X + work.Width ? cursor.X + gap : cursor.X - gap - size;
+        var y = cursor.Y + gap + size <= work.Y + work.Height ? cursor.Y + gap : cursor.Y - gap - size;
+        _home ??= AppWindow.Position;
+        AppWindow.Move(new PointInt32(Math.Clamp(x, work.X, work.X + work.Width - size), Math.Clamp(y, work.Y, work.Y + work.Height - size)));
+    }
+
+    private void ScheduleReturn()
+    {
+        if (_home is not null) _returnTimer.Start();
+    }
+
+    private void ReturnHome()
+    {
+        if (_home is not { } home || _pressed) return;
+        AppWindow.Move(home);
+        _home = null;
     }
 
     private void ConfigureChrome()
@@ -94,6 +181,9 @@ public sealed partial class OrbWindow : Window
             p.SetBorderAndTitleBar(hasBorder: false, hasTitleBar: false);
         }
         AppWindow.IsShownInSwitchers = false;
+        NativeMethods.MakeFramelessPopup(_hwnd);
+        NativeMethods.RemoveDwmBorder(_hwnd);
+        NativeMethods.RemoveMinimumSize(_hwnd); // otherwise the window is widened past the orb
 
         var size = (int)Math.Round(SizeDip * NativeMethods.ScaleFor(_hwnd));
         AppWindow.MoveAndResize(InitialBounds(size));
@@ -123,9 +213,12 @@ public sealed partial class OrbWindow : Window
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Non-critical: the orb just starts in the default corner next time.
-            _logger.LogWarning(ex, "Could not persist orb position");
+            LogPositionSaveFailed(_logger, ex);
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not persist orb position")]
+    private static partial void LogPositionSaveFailed(ILogger logger, Exception ex);
 
     private MenuFlyout BuildMenu()
     {
@@ -170,6 +263,10 @@ public sealed partial class OrbWindow : Window
         _pressed = _dragging = false;
         ((UIElement)sender).ReleasePointerCapture(e.Pointer);
         if (wasClick) App.Current.ToggleMainWindow();
-        else _ = SavePositionAsync();
+        else
+        {
+            _home = null; // dragged somewhere new: that is home now
+            _ = SavePositionAsync();
+        }
     }
 }

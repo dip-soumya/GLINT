@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using GLINT.Core.Settings;
 using Microsoft.Extensions.Logging;
@@ -45,10 +46,15 @@ public sealed partial class JsonSettingsStore : ISettingsStore, IDisposable
         if (!File.Exists(path)) return new GlintSettings();
         try
         {
+            // The generated reader sets every init property, so a key missing from an older file would become false/0
+            // instead of its default (AllowControl = true was lost that way). Lay the saved values over the defaults first.
             using var fs = File.OpenRead(path);
-            return (JsonSerializer.Deserialize(fs, SettingsJson.Default.GlintSettings) ?? new GlintSettings()).Normalize();
+            if (JsonNode.Parse(fs) is not JsonObject saved) return new GlintSettings();
+            var merged = JsonSerializer.SerializeToNode(new GlintSettings(), SettingsJson.Default.GlintSettings)!.AsObject();
+            foreach (var (key, value) in saved) merged[key] = value?.DeepClone();
+            return (merged.Deserialize(SettingsJson.Default.GlintSettings) ?? new GlintSettings()).Normalize();
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             // Keep the broken file for inspection instead of silently overwriting the user's settings.
             LogCorrupt(logger, ex, path);

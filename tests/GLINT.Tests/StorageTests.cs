@@ -85,6 +85,16 @@ public sealed class StorageTests : IDisposable
     }
 
     [Fact]
+    public void Settings_missing_from_an_older_file_keep_their_defaults()
+    {
+        // Seen live: a file from before AllowControl existed loaded it as false, so GLINT said "opening Chrome" and didn't.
+        var path = _dir.File("settings.json");
+        File.WriteAllText(path, """{ "model": "m1", "voiceSeesScreen": false, "screenHotkey": "Ctrl+Alt+E" }""");
+        using var store = new JsonSettingsStore(path, NullLogger<JsonSettingsStore>.Instance);
+        Assert.Equal(("m1", false, true, true), (store.Current.Model, store.Current.VoiceSeesScreen, store.Current.AllowControl, store.Current.ShowOrb));
+    }
+
+    [Fact]
     public void Corrupt_settings_fall_back_to_defaults_and_keep_a_copy()
     {
         var path = _dir.File("settings.json");

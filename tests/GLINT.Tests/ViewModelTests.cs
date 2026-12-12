@@ -18,11 +18,32 @@ public sealed class ViewModelTests : IDisposable
     public ViewModelTests()
     {
         _store = Db.Store(_dir);
-        var service = new ConversationService(_model, _store, new FakeSettingsStore(), new AssistantActivity(), TimeProvider.System, NullLogger<ConversationService>.Instance);
+        var service = new ConversationService(_model, _store, new FakeSettingsStore(), new AssistantActivity(), NoMemory.Instance, TimeProvider.System, NullLogger<ConversationService>.Instance);
         _shell = new ShellViewModel(_store, new ChatViewModel(service, _store, TimeProvider.System));
     }
 
     public void Dispose() => _dir.Dispose();
+
+    [Fact]
+    public async Task Dropped_files_go_with_the_message_pdfs_as_blobs_and_code_inline()
+    {
+        var chat = _shell.Chat;
+        Assert.Null(chat.AddAttachment("notes.pdf", [1, 2, 3]));
+        Assert.Null(chat.AddAttachment("Program.cs", "Console.WriteLine(1);"u8.ToArray()));
+        Assert.NotNull(chat.AddAttachment("movie.mkv", [0]));
+        Assert.True(chat.SendCommand.CanExecute(null)); // attachments alone are enough to send
+
+        await chat.SendCommand.ExecuteAsync(null);
+
+        var last = _model.LastRequest!.Messages[^1];
+        var pdf = Assert.IsType<ImagePart>(last.Parts[0]);
+        Assert.Equal("application/pdf", pdf.MimeType);
+        var text = Assert.IsType<TextPart>(last.Parts[1]).Text;
+        Assert.StartsWith("Take a look at this.", text, StringComparison.Ordinal);
+        Assert.Contains("Attached file Program.cs:\n```\nConsole.WriteLine(1);\n```", text, StringComparison.Ordinal);
+        Assert.Contains("(attached: notes.pdf)", text, StringComparison.Ordinal);
+        Assert.Empty(chat.Attachments);
+    }
 
     [Fact]
     public async Task Sending_creates_conversation_and_streams_reply()
@@ -108,19 +129,62 @@ public sealed class ViewModelTests : IDisposable
     {
         var secrets = new MemorySecretStore();
         var settings = new FakeSettingsStore();
-        var vm = new SettingsViewModel(settings, secrets, _model);
+        var autoStart = new FakeAutoStart();
+        var vm = new SettingsViewModel(settings, secrets, _model, autoStart);
         await vm.LoadAsync(Ct);
         Assert.False(vm.HasStoredKey);
 
         vm.ApiKeyInput = "key-123";
         vm.Model = "gemini-b";
+        vm.StartWithWindows = true;
+        vm.TalkHotkey = "alt + ctrl + t";
         await vm.TestConnectionCommand.ExecuteAsync(null);
 
+        Assert.True(autoStart.IsEnabled);
+        Assert.Equal("Ctrl+Alt+T", settings.Current.TalkHotkey);
         Assert.Equal("key-123", await secrets.GetAsync(SecretNames.GeminiApiKey, Ct));
         Assert.Equal("", vm.ApiKeyInput);
         Assert.True(vm.HasStoredKey);
         Assert.Equal("gemini-b", settings.Current.Model);
         Assert.Equal(["gemini-a", "gemini-b"], vm.AvailableModels);
         Assert.False(vm.IsStatusError);
+    }
+
+    [Fact]
+    public async Task Settings_reject_invalid_or_duplicate_keys()
+    {
+        var settings = new FakeSettingsStore();
+        var vm = new SettingsViewModel(settings, new MemorySecretStore(), _model, new FakeAutoStart());
+        await vm.LoadAsync(Ct);
+
+        vm.SelectionHotkey = vm.TalkHotkey;
+        await vm.SaveCommand.ExecuteAsync(null);
+        Assert.True(vm.IsStatusError);
+
+        vm.SelectionHotkey = "X";
+        await vm.SaveCommand.ExecuteAsync(null);
+        Assert.True(vm.IsStatusError);
+        Assert.Equal(Hotkey.DefaultSelection, settings.Current.SelectionHotkey);
+    }
+
+    [Fact]
+    public async Task GLINT_appears_beside_the_pointer_by_default_and_the_orb_can_be_chosen()
+    {
+        var settings = new FakeSettingsStore();
+        Assert.Equal(CompanionStyle.Cursor, settings.Current.Companion);
+        Assert.Equal(CompanionStyle.Cursor, (settings.Current with { Companion = (CompanionStyle)7 }).Normalize().Companion);
+
+        var vm = new SettingsViewModel(settings, new MemorySecretStore(), _model, new FakeAutoStart());
+        await vm.LoadAsync(Ct);
+        Assert.Equal(0, vm.CompanionIndex);
+        vm.CompanionIndex = 1;
+        await vm.SaveCommand.ExecuteAsync(null);
+        Assert.Equal(CompanionStyle.Orb, settings.Current.Companion);
+    }
+
+    private sealed class FakeAutoStart : IAutoStart
+    {
+        public bool IsEnabled { get; private set; }
+        public void SetEnabled(bool enabled) => IsEnabled = enabled;
     }
 }

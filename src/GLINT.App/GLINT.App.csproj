@@ -26,6 +26,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\GLINT.Infrastructure\GLINT.Infrastructure.csproj" />
+    <ProjectReference Include="..\GLINT.Infrastructure.Windows\GLINT.Infrastructure.Windows.csproj" />
     <ProjectReference Include="..\GLINT.Presentation\GLINT.Presentation.csproj" />
     <PackageReference Include="Microsoft.WindowsAppSDK" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />

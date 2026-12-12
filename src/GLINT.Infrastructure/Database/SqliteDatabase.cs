@@ -29,6 +29,28 @@ public sealed class SqliteDatabase
             status          INTEGER NOT NULL,
             created_at      INTEGER NOT NULL);
         CREATE INDEX ix_messages_conversation ON messages (conversation_id, id);
+        """,
+        """
+        CREATE TABLE memories (
+            id           INTEGER NOT NULL PRIMARY KEY,
+            kind         INTEGER NOT NULL,
+            title        TEXT    NOT NULL,
+            detail       TEXT,
+            relationship TEXT,
+            birthday     TEXT,
+            anniversary  TEXT,
+            event_date   TEXT,
+            event_time   TEXT,
+            category     TEXT,
+            created_at   INTEGER NOT NULL,
+            updated_at   INTEGER NOT NULL);
+        CREATE TABLE reminders_sent (
+            key     TEXT    NOT NULL PRIMARY KEY,
+            text    TEXT    NOT NULL,
+            sent_at INTEGER NOT NULL);
+        """,
+        """
+        ALTER TABLE conversations ADD COLUMN private INTEGER NOT NULL DEFAULT 0;
         """
     ];
 
