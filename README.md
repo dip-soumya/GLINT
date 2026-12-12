@@ -46,7 +46,7 @@ dotnet run --project src/GLINT.App -p:Platform=x64
 2. Hold <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd> and say hello. The speech model downloads itself the first time.
 
 **Optional extras**
-- **GLINT's natural voice:** download `kokoro-multi-lang-v1_0.tar.bz2` from the [sherpa-onnx TTS models](https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models) and extract it to `%USERPROFILE%\.glint\voice\kokoro-multi-lang-v1_0`. Without it, GLINT uses the Windows voice.
+- **GLINT's natural voice:** download `kokoro-multi-lang-v1_0.tar.bz2` from the [sherpa-onnx TTS models](https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models) and extract it to `%LOCALAPPDATA%\GLINT\voice\kokoro-multi-lang-v1_0`. Without it, GLINT uses the Windows voice.
 - **Local AI:** install [Ollama](https://ollama.com/download), pull a model (e.g. `ollama pull gemma3:4b`) and enter it in Settings. It's used for private talks and whenever Gemini is unavailable.
 
 ## Run the tests

@@ -22,7 +22,8 @@ public static class WindowsServiceCollectionExtensions
             sp.GetRequiredService<ILogger<WhisperSpeechToText>>()));
         services.AddSingleton<WindowsTextToSpeech>();
         services.AddSingleton<ITextToSpeech>(sp => new KokoroTextToSpeech(sp.GetRequiredService<WindowsTextToSpeech>(),
-            sp.GetRequiredService<ISettingsStore>(), sp.GetRequiredService<ILogger<KokoroTextToSpeech>>()));
+            sp.GetRequiredService<ISettingsStore>(), sp.GetRequiredService<ILogger<KokoroTextToSpeech>>(),
+            Path.Combine(paths.DataDirectory, "voice", KokoroTextToSpeech.ModelFolder)));
         services.AddSingleton<IScreenCapture, ScreenCapture>();
         services.AddSingleton<IComputer, WindowsComputer>();
         services.AddSingleton<IMediaControl, WindowsMedia>();

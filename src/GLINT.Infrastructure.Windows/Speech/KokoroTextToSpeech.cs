@@ -7,7 +7,7 @@ namespace GLINT.Infrastructure.Windows.Speech;
 
 /// <summary>
 /// GLINT's own voice: Kokoro-82M (Apache-2.0; the best-rated open voice in blind tests, Dec 2026) running in-process on
-/// the CPU through sherpa-onnx. The model (~350 MB) lives in <c>%USERPROFILE%\.glint\voice</c>. Sentences are made one at
+/// the CPU through sherpa-onnx. The model (~350 MB) lives in GLINT's data folder, under <c>voice</c>. Sentences are made one at
 /// a time in the order they're asked for, the next one while the current one plays. Until the model has loaded, when
 /// it's missing, when "GLINT's own voice" is off, or if it fails, Windows' voice speaks instead, so GLINT is never silent.
 /// </summary>
@@ -24,16 +24,16 @@ public sealed partial class KokoroTextToSpeech : ITextToSpeech, IDisposable
     private Task _queue;
     private bool _disposed;
 
-    public KokoroTextToSpeech(WindowsTextToSpeech fallback, ISettingsStore settings, ILogger<KokoroTextToSpeech> logger, string? modelDirectory = null)
+    /// <param name="modelDirectory">The extracted kokoro-multi-lang-v1_0 folder (GLINT keeps it in its data folder's "voice").</param>
+    public KokoroTextToSpeech(WindowsTextToSpeech fallback, ISettingsStore settings, ILogger<KokoroTextToSpeech> logger, string modelDirectory)
     {
         (_fallback, _settings, _logger) = (fallback, settings, logger);
-        _modelDirectory = modelDirectory ?? DefaultModelDirectory;
+        _modelDirectory = modelDirectory;
         // Load in the background (a second or two) so the first reply doesn't wait for it.
         _queue = IsInstalled ? Task.Run(() => { Engine(Voice); }) : Task.CompletedTask;
     }
 
-    public static string DefaultModelDirectory { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".glint", "voice", "kokoro-multi-lang-v1_0");
+    public const string ModelFolder = "kokoro-multi-lang-v1_0";
 
     public bool IsInstalled => File.Exists(Path.Combine(_modelDirectory, "model.onnx"));
 

@@ -151,7 +151,7 @@ Milestones are ordering, not walls: every capability plugs into the same Core co
 - [x] GLINT's own voice (2026-12-11): Kokoro-82M (Apache-2.0; best open model in TTS Arena's blind votes, 2nd/45 on WER and
       3rd on UTMOS in the Open TTS Leaderboard) via sherpa-onnx in-process on the CPU, voice "Heart" (af_heart), picker in
       Settings, Windows voice as fallback. OmniVoice was tried first and dropped: long lines came out garbled, ~2 s/sentence
-- [ ] Voice pack download from Settings (today the model is fetched by hand into %USERPROFILE%\.glint\voice)
+- [ ] Voice pack download from Settings (today the model is fetched by hand into %LOCALAPPDATA%\GLINT\voice)
 - [ ] Premium / custom voices (ElevenLabs, Azure) and cloud STT options
 - [ ] Dictation into any app
 - [ ] Background agents for long jobs with progress, retries, cancellation; browser automation
