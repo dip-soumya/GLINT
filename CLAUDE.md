@@ -115,7 +115,10 @@ Direction: voice-first, deep personal memory, $0 to run — Gemini free tier + l
   WinUI gotchas: CornerRadius larger than half the height gives ellipses, not pills (use half the real height); a custom
   control needs a Foreground setter or editable ComboBoxes inside it inherit black; an editable ComboBox doesn't draw Text set
   before it loaded (SettingsView selects the item after load).
-- Commits so far carry the wrong author email; rewrite to the owner's identity before pushing to GitHub.
+- Published (2026-12-13): public repo github.com/dip-soumya/GLINT (no license: all rights reserved), with
+  docs/GLINT-Brochure.pdf (made from docs/brochure/glint-brochure.html via Edge headless --print-to-pdf) and a product README.
+  Commits use "Soumyadip Das" + the GitHub no-reply email (set in this repo's git config); history was rewritten once
+  before the first push. gh needed the "workflow" scope to push .github/workflows/ci.yml.
 
 ## Commands
 - Test: `dotnet test --project tests/GLINT.Tests` (Microsoft.Testing.Platform runner, set in global.json)
